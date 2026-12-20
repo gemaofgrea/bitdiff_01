@@ -6,7 +6,12 @@ export const metadata: Metadata = {
   description:
     "BitDiff01 is an enterprise digital solutions agency engineering custom ERP systems, multi-tenant SaaS platforms, full-stack mobile apps, autonomous AI automation, and AI-integrated software.",
   icons: {
-    icon: "https://cdn.prod.website-files.com/6655d16113e6966ef4eb1041/6966cb620d93f5178f811019_wavespace-favicon.ico",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "32x32" },
+    ],
+    shortcut: "/favicon.svg",
+    apple: "/apple-icon.png",
   },
   openGraph: {
     title: "BitDiff01 | Enterprise Digital Solutions: ERP, SaaS, Mobile Apps & AI Automation",
