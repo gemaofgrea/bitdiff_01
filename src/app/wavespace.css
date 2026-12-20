@@ -445,8 +445,8 @@ html.w-mod-js:not(.w-mod-ix3) :is(.text-reveal, .team_marquee-wrap) {visibility:
   display: block !important;
   height: 32px !important;
   width: auto !important;
-  color: #1b1b1b !important;
-  fill: #1b1b1b !important;
+  color: #ffffff !important;
+  fill: #ffffff !important;
 }
 
 /* Guard: strictly eliminate any sibling/duplicate SVGs */

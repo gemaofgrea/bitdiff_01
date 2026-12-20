@@ -7,30 +7,34 @@ export function BitDiff01Runtime() {
     // 1. Ensure HTML classes for Webflow animations
     document.documentElement.classList.add("w-mod-js", "w-mod-ix", "w-mod-ix3");
 
-    // 2. FAQ Accordion Handler
-    const faqCards = document.querySelectorAll(".singel_tab_wrap");
+    // 2. FAQ Accordion Handler (StrictMode-safe with cleanup)
+    const faqCards = Array.from(document.querySelectorAll(".singel_tab_wrap"));
+    const faqCleanups: Array<() => void> = [];
     faqCards.forEach((card, index) => {
-      const qWrap = card.querySelector(".faq_question_wrap");
+      const qWrap = card.querySelector(".faq_question_wrap") as HTMLElement | null;
       const ansWrap = card.querySelector(".faq_ans_wrap") as HTMLElement | null;
       const icon = card.querySelector(".faq_icon") as HTMLElement | null;
 
       if (!qWrap || !ansWrap) return;
 
+      qWrap.style.cursor = "pointer";
       ansWrap.style.transition = "max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease";
       ansWrap.style.overflow = "hidden";
+      if (icon) icon.style.transition = "transform 0.3s ease";
 
-      // Open first question by default
-      if (index === 0 && !card.classList.contains("is-open")) {
+      // Ensure initial state matches .is-open (first question open by default)
+      if (index === 0 || card.classList.contains("is-open")) {
         card.classList.add("is-open");
         ansWrap.style.maxHeight = ansWrap.scrollHeight + 40 + "px";
         ansWrap.style.opacity = "1";
         if (icon) icon.style.transform = "rotate(180deg)";
-      } else if (!card.classList.contains("is-open")) {
+      } else {
         ansWrap.style.maxHeight = "0px";
         ansWrap.style.opacity = "0";
+        if (icon) icon.style.transform = "rotate(0deg)";
       }
 
-      qWrap.addEventListener("click", () => {
+      const handleFaqClick = () => {
         const isOpen = card.classList.contains("is-open");
 
         // Close other items
@@ -58,7 +62,10 @@ export function BitDiff01Runtime() {
           ansWrap.style.opacity = "1";
           if (icon) icon.style.transform = "rotate(180deg)";
         }
-      });
+      };
+
+      qWrap.addEventListener("click", handleFaqClick);
+      faqCleanups.push(() => qWrap.removeEventListener("click", handleFaqClick));
     });
 
     // 3. Navigation Dropdown Handler (Services Mega Menu)
@@ -107,12 +114,15 @@ export function BitDiff01Runtime() {
       });
     }
 
-    // 5. Popup Contact Modal Handler
+    // 5. Popup Contact Modal Handler (only for /schedule-a-call, StrictMode-safe)
     const popupModal = document.querySelector(".page-load-popup-wrapper-new") as HTMLElement | null;
-    const closePopupBtn = document.querySelector(".close-popup-new") as HTMLElement | null;
-    const allBookCallButtons = document.querySelectorAll(
-      'a[href="/schedule-a-call"], a[href="#contactSec"], .button-arrow'
+    const closePopupBtns = Array.from(
+      document.querySelectorAll(".close-popup-new, .c_pop-close_icon")
     );
+    const allBookCallButtons = Array.from(
+      document.querySelectorAll('a[href="/schedule-a-call"]')
+    );
+    const runtimeCleanups: Array<() => void> = [];
 
     function showPopup(e?: Event) {
       if (e) e.preventDefault();
@@ -126,25 +136,35 @@ export function BitDiff01Runtime() {
     function hidePopup() {
       if (popupModal) {
         popupModal.style.opacity = "0";
+        popupModal.style.visibility = "hidden";
         setTimeout(() => {
-          popupModal.style.display = "none";
+          if (popupModal.style.opacity === "0") {
+            popupModal.style.display = "none";
+          }
         }, 200);
       }
     }
 
     allBookCallButtons.forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        const href = btn.getAttribute("href");
-        if (href === "/schedule-a-call" || href === "#contactSec") {
-          showPopup(e);
-        }
-      });
+      const onBookClick = (e: Event) => {
+        showPopup(e);
+      };
+      btn.addEventListener("click", onBookClick);
+      runtimeCleanups.push(() => btn.removeEventListener("click", onBookClick));
     });
 
-    closePopupBtn?.addEventListener("click", hidePopup);
-    popupModal?.addEventListener("click", (e) => {
-      if (e.target === popupModal) hidePopup();
+    closePopupBtns.forEach((btn) => {
+      btn.addEventListener("click", hidePopup);
+      runtimeCleanups.push(() => btn.removeEventListener("click", hidePopup));
     });
+
+    const onModalBackdropClick = (e: Event) => {
+      if (e.target === popupModal) hidePopup();
+    };
+    if (popupModal) {
+      popupModal.addEventListener("click", onModalBackdropClick);
+      runtimeCleanups.push(() => popupModal.removeEventListener("click", onModalBackdropClick));
+    }
 
     // 6. Testimonial Slider Touch & Arrow Controller (.ts-slider)
     const sliderRoot = document.querySelector(".ts-slider");
@@ -310,26 +330,47 @@ export function BitDiff01Runtime() {
       window.addEventListener("keydown", handleKeyDown);
     }
 
-    // 9. Smooth Scroll for #services Links & Dropdown Close
-    const serviceLinks = document.querySelectorAll('a[href="#services"]');
-    serviceLinks.forEach((link) => {
-      link.addEventListener("click", (e) => {
-        const servicesSection = document.getElementById("services") || document.querySelector(".service_sec");
-        if (servicesSection) {
-          e.preventDefault();
-          // Close dropdown if open
-          if (dropdown && dropdownList) {
-            dropdown.classList.remove("w--open");
-            dropdownList.classList.remove("w--open");
-            dropdownList.style.display = "none";
+    // 9. Smooth Scroll for #services, #testimonials & #contactSec Links & Dropdown Close
+    const sectionTargets: Array<{ selector: string; getTarget: () => Element | null }> = [
+      {
+        selector: 'a[href="#services"]',
+        getTarget: () => document.getElementById("services") || document.querySelector(".service_sec"),
+      },
+      {
+        selector: 'a[href="#testimonials"]',
+        getTarget: () =>
+          document.getElementById("testimonials") ||
+          document.querySelector(".section-testimonials-video") ||
+          document.querySelector(".testimonial_sec"),
+      },
+      {
+        selector: 'a[href="#contactSec"]',
+        getTarget: () =>
+          document.getElementById("contactSec") || document.querySelector(".contact_sec"),
+      },
+    ];
+
+    sectionTargets.forEach(({ selector, getTarget }) => {
+      document.querySelectorAll(selector).forEach((link) => {
+        const onSectionLinkClick = (e: Event) => {
+          const targetSection = getTarget();
+          if (targetSection) {
+            e.preventDefault();
+            hidePopup();
+            if (dropdown && dropdownList) {
+              dropdown.classList.remove("w--open");
+              dropdownList.classList.remove("w--open");
+              dropdownList.style.display = "none";
+            }
+            if (menuBtn && navMenu) {
+              menuBtn.classList.remove("w--open");
+              navMenu.classList.remove("w--open");
+            }
+            targetSection.scrollIntoView({ behavior: "smooth", block: "start" });
           }
-          // Close mobile menu if open
-          if (menuBtn && navMenu) {
-            menuBtn.classList.remove("w--open");
-            navMenu.classList.remove("w--open");
-          }
-          servicesSection.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
+        };
+        link.addEventListener("click", onSectionLinkClick);
+        runtimeCleanups.push(() => link.removeEventListener("click", onSectionLinkClick));
       });
     });
 
@@ -380,6 +421,10 @@ export function BitDiff01Runtime() {
       });
     });
 
+    return () => {
+      faqCleanups.forEach((fn) => fn());
+      runtimeCleanups.forEach((fn) => fn());
+    };
   }, []);
 
   return null;
